@@ -124,11 +124,11 @@ You can disable this feature by specifying `--code.disable-directives`
 
 #### Link Validation Configuration
 
-By default, mdox checks all links (both relative and remote) in passed markdown files! However, in some cases, link checks might fail even when links are working, such as with rate limiting, Cloudflare protections, or something else(like localhost links in docs).
+Run `mdox fmt --links.validate` (or `mdox fmt -l`) to check relative and remote links. Both `--links.validate.config-file` and `--links.validate.config` require this flag.
 
-This might lead to failed CI checks which aren't desirable. So, you can use the `links.validate.config-file` flag to pass in YAML configuration file for selective link checking using special validators and link regexes.
+Rate limits and links to localhost can cause checks to fail in CI. To select which links to check, run `mdox fmt --check -l --links.validate.config-file=links.yaml README.md`.
 
-For example,
+Here is an example `links.yaml` file.
 
 ```yaml mdox-exec="cat examples/.mdox.validate.yaml"
 version: 1
