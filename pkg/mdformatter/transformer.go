@@ -90,6 +90,7 @@ func (t *transformer) Render(w io.Writer, source []byte, node ast.Node) error {
 			}
 
 			var out string
+			changed := false
 			z := html.NewTokenizer(&b)
 			for tt := z.Next(); tt != html.ErrorToken; tt = z.Next() {
 				token := z.Token()
@@ -104,6 +105,7 @@ func (t *transformer) Render(w io.Writer, source []byte, node ast.Node) error {
 						if err != nil {
 							return ast.WalkStop, err
 						}
+						changed = changed || string(dest) != token.Attr[i].Val
 						token.Attr[i].Val = string(dest)
 						break
 					}
@@ -117,6 +119,7 @@ func (t *transformer) Render(w io.Writer, source []byte, node ast.Node) error {
 						if err != nil {
 							return ast.WalkStop, err
 						}
+						changed = changed || string(dest) != token.Attr[i].Val
 						token.Attr[i].Val = string(dest)
 						break
 					}
@@ -125,6 +128,13 @@ func (t *transformer) Render(w io.Writer, source []byte, node ast.Node) error {
 			}
 			if err := z.Err(); err != nil && err != io.EOF {
 				return ast.WalkStop, err
+			}
+
+			// Validation visits the links without rewriting them. Keep the
+			// original node so inline HTML stays inline and attributes retain
+			// their original spelling.
+			if !changed {
+				return ast.WalkSkipChildren, nil
 			}
 
 			repl := ast.NewString([]byte("\n" + out + "\n"))
