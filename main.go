@@ -197,6 +197,17 @@ func interrupt(logger log.Logger, cancel <-chan struct{}) error {
 	}
 }
 
+type linkConfigFlags struct {
+	extkingpin.FlagClause
+	set bool
+}
+
+// Flag tracks both path and content flags, including explicit empty values,
+// without reading a file or expanding environment variables.
+func (f *linkConfigFlags) Flag(name, help string) *kingpin.FlagClause {
+	return f.FlagClause.Flag(name, help).IsSetByUser(&f.set)
+}
+
 func registerFmt(_ context.Context, app *extkingpin.App, metricsPath *string) {
 	cmd := app.Command("fmt", "Formats in-place given markdown files uniformly following GFM (GitHub Flavored Markdown: https://github.github.com/gfm/). Example: mdox fmt *.md")
 	files := cmd.Arg("files", "Markdown file(s) to process.").Required().ExistingFiles()
@@ -211,11 +222,16 @@ This directive runs executable with arguments and put its stderr and stdout outp
 	linksLocalizeForAddress := cmd.Flag("links.localize.address-regex", "If specified, all HTTP(s) links that target a domain and path matching given regexp will be transformed to relative to anchor dir path (if exists). "+
 		"Absolute path links will be converted to relative links to anchor dir as well.").Regexp()
 	linksValidateEnabled := cmd.Flag("links.validate", "If true, all links will be validated").Short('l').Bool()
-	linksValidateConfig := extflag.RegisterPathOrContent(cmd, "links.validate.config", "YAML file for skipping link check, with spec defined in github.com/bwplotka/mdox/pkg/linktransformer.ValidatorConfig", extflag.WithEnvSubstitution())
+	configFlags := &linkConfigFlags{FlagClause: cmd}
+	linksValidateConfig := extflag.RegisterPathOrContent(configFlags, "links.validate.config", "YAML file for skipping link check, with spec defined in github.com/bwplotka/mdox/pkg/linktransformer.ValidatorConfig", extflag.WithEnvSubstitution())
 
 	clearCache := cmd.Flag("cache.clear", "If true, entire cache database will be dropped and rebuilt when mdox is run. Useful in case cache needs to be cleared immediately from GitHub Actions or other CI runner cache.").Bool()
 
 	cmd.Run(func(ctx context.Context, logger log.Logger) (err error) {
+		if configFlags.set && !*linksValidateEnabled {
+			return errors.New("--links.validate.config and --links.validate.config-file require --links.validate")
+		}
+
 		var reg *prometheus.Registry
 		if *metricsPath != "" {
 			reg = prometheus.NewRegistry()
