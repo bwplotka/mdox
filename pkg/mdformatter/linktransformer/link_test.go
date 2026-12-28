@@ -187,6 +187,34 @@ I should link to [1](#yolo-2) and [2](#yolo-1). Also [3](#yolo).
 		testutil.Equals(t, 0, len(diff), diff.String())
 	})
 
+	t.Run("preserve inline and block HTML", func(t *testing.T) {
+		testFile := filepath.Join(anchorDir, "test", "html.md")
+		const input = `See PROM-<number> and <a href='../a/doc.md'>the document</a>.
+
+<div>
+<img src='../doc2.md' />
+</div>
+`
+		testutil.Ok(t, os.WriteFile(testFile, []byte(input), 0600))
+		diff, err := mdformatter.IsFormatted(context.TODO(), logger, []string{testFile}, mdformatter.WithSoftWraps())
+		testutil.Ok(t, err)
+		testutil.Equals(t, 0, len(diff), diff.String())
+
+		diff, err = mdformatter.IsFormatted(context.TODO(), logger, []string{testFile}, mdformatter.WithSoftWraps(),
+			mdformatter.WithLinkTransformer(MustNewValidator(logger, nil, anchorDir, nil)))
+		testutil.Ok(t, err)
+		testutil.Equals(t, 0, len(diff), diff.String())
+	})
+
+	t.Run("report broken HTML links", func(t *testing.T) {
+		testFile := filepath.Join(anchorDir, "test", "broken-html.md")
+		testutil.Ok(t, os.WriteFile(testFile, []byte("See <a href='missing.md'>the document</a>.\n"), 0600))
+		_, err := mdformatter.IsFormatted(context.TODO(), logger, []string{testFile},
+			mdformatter.WithLinkTransformer(MustNewValidator(logger, nil, anchorDir, nil)))
+		testutil.NotOk(t, err)
+		testutil.Assert(t, strings.Contains(err.Error(), "missing.md"), err)
+	})
+
 	t.Run("check valid local links", func(t *testing.T) {
 		for _, viaLocalValidator := range []bool{false, true} {
 			t.Run("viaLocal="+fmt.Sprint(viaLocalValidator), func(t *testing.T) {
