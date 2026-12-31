@@ -6,6 +6,7 @@ package linktransformer
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -120,6 +121,19 @@ func TestLocalizer_TransformDestination(t *testing.T) {
 
 `, tmpDir, tmpDir), diff.String())
 	})
+}
+
+func TestLocalLinksCache_LookupHeadingCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Guide.md")
+	testutil.Ok(t, os.WriteFile(path, []byte("# Some Section\n\n## Twój wkład\n\n## Twój wkład\n"), 0o600))
+
+	links := localLinksCache{}
+	for _, suffix := range []string{"#Some-section", "#some-section", "/#TWÓJ-WKŁAD-1"} {
+		testutil.Ok(t, links.Lookup(path+suffix))
+	}
+	if err := links.Lookup(path + "#Twój-wkład-2"); !errors.Is(err, IDNotFoundErr) {
+		t.Fatalf("expected a missing heading, got %v", err)
+	}
 }
 
 func TestValidator_TransformDestination(t *testing.T) {

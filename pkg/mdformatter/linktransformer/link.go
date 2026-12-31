@@ -504,8 +504,10 @@ func (l localLinksCache) Lookup(absLink string) error {
 		return nil
 	}
 
+	// Match the casing used by toHeaderID without changing the file path.
+	fragment := strings.ToLower(absLinkSplit[1])
 	for _, id := range *ids {
-		if strings.Compare(id, absLinkSplit[1]) == 0 {
+		if id == fragment {
 			return nil
 		}
 	}
